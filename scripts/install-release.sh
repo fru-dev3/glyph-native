@@ -8,11 +8,12 @@
 # --team: only an app signed by that developer is accepted, and Gatekeeper must accept it too. There is
 # deliberately no way to skip those checks once it is given. --base is for tests (a file:// folder).
 set -u
-apps=/Applications base=https://github.com repo= asset= bundle= team= tag=
+apps=/Applications base=https://github.com repo= asset= bundle= team= tag= want_sha= allow_downgrade=0
 while (( $# )); do
   case $1 in
     --repo) repo=$2; shift 2 ;; --asset) asset=$2; shift 2 ;; --bundle) bundle=$2; shift 2 ;;
     --apps) apps=$2; shift 2 ;; --tag) tag=$2; shift 2 ;; --team) team=$2; shift 2 ;; --base) base=$2; shift 2 ;;
+    --sha256) want_sha=$2; shift 2 ;; --allow-downgrade) allow_downgrade=1; shift ;;
     *) echo "Unknown option $1." >&2; exit 2 ;;
   esac
 done
@@ -28,6 +29,12 @@ rel=latest/download; [[ -n $tag ]] && rel=download/$tag
 url=$base/$repo/releases/$rel/$asset
 echo "Downloading $url"
 curl -fsSL -o "$tmp/$asset" "$url" || fail "Couldn't download $asset from $repo."
+
+if [[ -n $want_sha ]]; then
+  echo "Checking SHA-256"
+  got_sha=$(shasum -a 256 "$tmp/$asset" | awk '{print $1}')
+  [[ ${got_sha:l} == ${want_sha:l} ]] || fail "$asset SHA-256 mismatch."
+fi
 
 echo "Opening the disk image"
 mkdir "$mnt"
@@ -62,6 +69,20 @@ dest=$apps/$name.app
 for a in "$apps"/*.app(N); do
   [[ $(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$a/Contents/Info.plist" 2>/dev/null) == $bundle ]] && { dest=$a; break; }
 done
+
+# Downgrade protection: refuse to replace a newer installed copy with an older release binary.
+if (( ! allow_downgrade )) && [[ -e $dest ]]; then
+  cur=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$dest/Contents/Info.plist" 2>/dev/null || echo "")
+  if [[ -n $cur && -n $version && $version != "?" && $cur != $version ]]; then
+    if python3 -c "
+import sys
+def v(s): return tuple(int(p) for p in s.split('.') if p.isdigit())
+sys.exit(0 if v(sys.argv[1]) < v(sys.argv[2]) else 1)
+" "$version" "$cur" 2>/dev/null; then
+      fail "Refusing to downgrade $name from $cur to $version."
+    fi
+  fi
+fi
 echo "Copying $name to $apps"
 rm -rf "$dest.new"
 ditto "$src" "$dest.new" || { rm -rf "$dest.new"; fail "Couldn't copy $name to $apps."; }

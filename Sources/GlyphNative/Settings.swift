@@ -55,6 +55,7 @@ struct SettingsSheet: View {
     @StateObject private var setup = Setup()
     @EnvironmentObject var shelf: Shelf
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(Shelf.usagePingKey) private var sendUsagePing = true
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
@@ -72,6 +73,8 @@ struct SettingsSheet: View {
                 } header: { Text("Vault") }
                 Section("This Mac") {
                     row("Installs apps from", "GitHub releases", "settings.repo")
+                    Toggle("Share anonymous version counts", isOn: $sendUsagePing)
+                        .testFrame("settings.usage-ping")
                     PhoneShareRow()
                 }
                 Section("Updates") {
@@ -196,6 +199,7 @@ struct SettingsPage<Toggle: View>: View {
         heading("This Mac")
         card {
             line("Installs apps from") { quiet("GitHub releases") }
+            UsagePingToggle().padding(.top, 12)
             PhoneShareRow().padding(.top, 12)
             GlyphSupportToggle().padding(.top, 12)
         }
@@ -522,5 +526,18 @@ struct PhoneShareRow: View {
         if let p = PhoneShare.link.problem { return p }
         let n = PhoneShare.link.book.phones.count
         return (PhoneShare.address.map { "Answering paired phones at \(GlyphHub.display($0))" } ?? "Starting") + (n == 0 ? "." : ", \(n) paired.")
+    }
+}
+
+/// Lets users opt out of the anonymous launch version count sent to fru.dev.
+struct UsagePingToggle: View {
+    @AppStorage(Shelf.usagePingKey) private var on = true
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Share anonymous version counts", isOn: $on).toggleStyle(.switch).tint(.nativeGreen)
+                .testFrame("settings.usage-ping")
+            Text(on ? "Sends app names and version numbers once per launch. No account or personal data." : "Off: Glyph Native only checks GitHub Releases for updates.")
+                .font(.system(size: 12.5)).foregroundStyle(Token.quiet).lineLimit(2)
+        }
     }
 }

@@ -189,12 +189,14 @@ final class Shelf: ObservableObject {
         ownUpdate = found.flatMap { Release.isNewer($0, than: mine) ? $0 : nil }
     }
 
-    /// Fetches the new disk image and opens it, which is the one way an app can update itself:
-    /// a running app cannot be copied over, so the person drags it across as they did the first
-    /// time. It lands in Downloads, where they can find it again.
+    /// Fetches the new disk image, verifies its signature, Apple Team ID, and version (no downgrade),
+    /// and opens it so the user can drag it across.
     func getOwnUpdate() {
         guard !gettingOwn else { return }
         let url = Release.ownDownloadURL
+        let expectedTeam = Release.ownTeam()
+        let mine = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let myBundle = Bundle.main.bundleIdentifier
         gettingOwn = true
         Task {
             defer { Task { @MainActor in self.gettingOwn = false } }
@@ -202,10 +204,64 @@ final class Shelf: ObservableObject {
                 await MainActor.run { self.log = "Couldn't download the update."; self.lastResult = false }
                 return
             }
+            if let err = Self.verifyDiskImage(file, expectedBundle: myBundle, expectedTeam: expectedTeam, currentVersion: mine) {
+                try? FileManager.default.removeItem(at: file)
+                await MainActor.run { self.log = err; self.lastResult = false }
+                return
+            }
             let to = URL.downloadsDirectory.appending(path: "Glyph-Native.dmg")
             try? FileManager.default.removeItem(at: to)
             try? FileManager.default.moveItem(at: file, to: to)
             await MainActor.run { NSWorkspace.shared.open(FileManager.default.fileExists(atPath: to.path) ? to : file) }
+        }
+    }
+
+    /// Mounts a downloaded DMG read-only and verifies codesign, Gatekeeper, TeamIdentifier, and version progression.
+    nonisolated private static func verifyDiskImage(_ dmg: URL, expectedBundle: String?, expectedTeam: String?, currentVersion: String) -> String? {
+        let mnt = FileManager.default.temporaryDirectory.appending(path: "glyph-verify-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: mnt, withIntermediateDirectories: true)
+        defer {
+            _ = runSync("/usr/bin/hdiutil", ["detach", "-quiet", "-force", mnt.path])
+            try? FileManager.default.removeItem(at: mnt)
+        }
+        guard runSync("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mnt.path, dmg.path]).status == 0 else {
+            return "Downloaded update is not a valid disk image."
+        }
+        let apps = ((try? FileManager.default.contentsOfDirectory(at: mnt, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "app" }
+        guard let app = apps.first(where: { expectedBundle == nil || (Self.info($0)?["CFBundleIdentifier"] as? String) == expectedBundle }) else {
+            return "Downloaded update does not contain Glyph Native."
+        }
+        guard runSync("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path]).status == 0 else {
+            return "Update signature verification failed."
+        }
+        if let team = expectedTeam {
+            guard runSync("/usr/sbin/spctl", ["--assess", "--type", "execute", app.path]).status == 0 else {
+                return "macOS Gatekeeper rejected the downloaded update."
+            }
+            let dv = runSync("/usr/bin/codesign", ["-dv", app.path]).output
+            let got = dv.split(separator: "\n").first { $0.hasPrefix("TeamIdentifier=") }.map { String($0.dropFirst("TeamIdentifier=".count)) }
+            guard got == team else { return "Update is not signed by the same developer as Glyph Native." }
+        }
+        if let v = Self.info(app)?["CFBundleShortVersionString"] as? String, !currentVersion.isEmpty, !Release.isNewer(v, than: currentVersion) {
+            return "Refusing to open update \(v) (current version is \(currentVersion))."
+        }
+        return nil
+    }
+
+    nonisolated private static func runSync(_ exe: String, _ args: [String]) -> (status: Int32, output: String) {
+        let p = Process()
+        p.executableURL = URL(filePath: exe)
+        p.arguments = args
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        do {
+            try p.run()
+            p.waitUntilExit()
+            let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            return (p.terminationStatus, out)
+        } catch {
+            return (-1, error.localizedDescription)
         }
     }
 
@@ -235,11 +291,14 @@ final class Shelf: ObservableObject {
     }
 
     private var pinged = false
+    static let usagePingKey = "glyph.sendUsagePing"
     /// Once per launch, after the first check: Glyph Native and each app it finds installed report their
-    /// id and version to fru.dev, nothing else (Release.pingURL). Fire and forget: the answer is never
-    /// read, so a failure cannot touch the update check. Skipped for tests, pictures and a debug binary.
+    /// id and version to fru.dev, nothing else (Release.pingURL). Users may opt out in Settings.
+    /// Fire and forget: the answer is never read, so a failure cannot touch the update check.
+    /// Skipped for tests, pictures and a debug binary.
     private func ping() {
-        guard !pinged, !UITest.on, Bundle.main.bundleIdentifier != nil,
+        let enabled = UserDefaults.standard.object(forKey: Self.usagePingKey) as? Bool ?? true
+        guard enabled, !pinged, !UITest.on, Bundle.main.bundleIdentifier != nil,
               ProcessInfo.processInfo.environment["GLYPH_NATIVE_APPS"] == nil,
               !CommandLine.arguments.contains("--picture") else { return }
         pinged = true
@@ -261,45 +320,65 @@ final class Shelf: ObservableObject {
     }
 
     /// The app's Info.plist read fresh (Bundle caches it, so an update would still show the old version).
-    static func info(_ app: URL) -> [String: Any]? {
+    nonisolated static func info(_ app: URL) -> [String: Any]? {
         NSDictionary(contentsOf: app.appending(path: "Contents/Info.plist")) as? [String: Any]
     }
 
     var missing: Int { rows.filter { $0.canInstall && $0.installed == nil }.count }
     var stale: Int { rows.filter { $0.canInstall && $0.needsUpdate }.count }
 
-    /// Installs these apps (ids) from their signed releases, one after another, the output streamed into `log`.
+    /// Installs these apps (ids) from their signed releases, one after another, invoking install-release.sh
+    /// directly with argv (no shell interpolation) and streaming output into `log`.
     func run(_ title: String, _ args: [String]) {
         guard running == nil else { return }
         running = title
         lastResult = nil
         log = ""
-        let p = Process()
-        p.executableURL = URL(filePath: "/bin/zsh")
-        // `args` are app ids. One app after another, past a failure, ending non-zero if any failed.
-        let script = "install-release.sh"
         let tool = Bundle.main.path(forResource: "install-release", ofType: "sh") ?? "install-release.sh"
-        let team = Release.ownTeam().map { " --team '\($0)'" } ?? ""
-        let lines = Release.apps.filter { args.contains($0.id) && $0.hasDownload }.map { a in
-            "echo '== \(a.name)'; '\(tool)' --repo '\(a.repo!)' --asset '\(a.asset!)'\(a.tag.map { " --tag '\($0)'" } ?? "") --bundle '\(a.macBundle ?? "")' --apps '\(Self.apps.path)'\(team) || rc=1"
-        }
-        p.arguments = ["-c", "rc=0\n" + lines.joined(separator: "\n") + "\nexit $rc"]
-        let pipe = Pipe()
-        p.standardOutput = pipe
-        p.standardError = pipe
-        pipe.fileHandleForReading.readabilityHandler = { h in
-            let s = String(decoding: h.availableData, as: UTF8.self)
-            if !s.isEmpty { Task { @MainActor in self.log += s } }
-        }
-        p.terminationHandler = { proc in
-            Task { @MainActor in
-                pipe.fileHandleForReading.readabilityHandler = nil
-                self.lastResult = proc.terminationStatus == 0
+        let team = Release.ownTeam()
+        let appsPath = Self.apps.path
+        let targets = Release.apps.filter { args.contains($0.id) && $0.hasDownload }
+        Task {
+            var allOK = true
+            for a in targets {
+                await MainActor.run { self.log += "== \(a.name)\n" }
+                var argv = ["--repo", a.repo!, "--asset", a.asset!, "--bundle", a.macBundle ?? "", "--apps", appsPath]
+                if let tag = a.tag { argv += ["--tag", tag] }
+                if let team { argv += ["--team", team] }
+                let status = await runInstaller(tool: tool, argv: argv)
+                if status != 0 { allOK = false }
+            }
+            await MainActor.run {
+                self.lastResult = allOK
                 self.running = nil
                 self.refresh()
             }
         }
-        do { try p.run() } catch { log = "Couldn't start \(script): \(error.localizedDescription)"; running = nil; lastResult = false }
+    }
+
+    private func runInstaller(tool: String, argv: [String]) async -> Int32 {
+        await withCheckedContinuation { cont in
+            let p = Process()
+            p.executableURL = URL(filePath: "/bin/zsh")
+            p.arguments = [tool] + argv
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = pipe
+            pipe.fileHandleForReading.readabilityHandler = { h in
+                let s = String(decoding: h.availableData, as: UTF8.self)
+                if !s.isEmpty { Task { @MainActor in self.log += s } }
+            }
+            p.terminationHandler = { proc in
+                pipe.fileHandleForReading.readabilityHandler = nil
+                cont.resume(returning: proc.terminationStatus)
+            }
+            do {
+                try p.run()
+            } catch {
+                Task { @MainActor in self.log += "Couldn't start install-release.sh: \(error.localizedDescription)\n" }
+                cont.resume(returning: -1)
+            }
+        }
     }
 
     func installAll() {
