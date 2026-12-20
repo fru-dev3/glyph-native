@@ -5,14 +5,9 @@ import Foundation
 /// nothing personal, and a stand-in there is what shipped a launcher that knew the vault while no
 /// other app could see it (Fru, 2026-11-15).
 enum LocalVault {
-    /// Where this Mac writes down which folder is the vault: `~/.glyph/config.json`. A Mac set up
-    /// before the name changed keeps its older folder, which `~/.glyph` usually links to, so that
-    /// one is read and written when it is the only one there.
+    /// Where this Mac writes down which folder is the vault: `~/.glyph/config.json`.
     private static var config: URL {
-        let here = URL.homeDirectory.appending(path: ".glyph/config.json")
-        if FileManager.default.fileExists(atPath: here.path) { return here }
-        let older = URL.homeDirectory.appending(path: ".prevail/config.json")
-        return FileManager.default.fileExists(atPath: older.path) ? older : here
+        URL.homeDirectory.appending(path: ".glyph/config.json")
     }
 
     /// Chooses the vault: writes `vaultPath` into the same config `path` reads, keeping every other key.
