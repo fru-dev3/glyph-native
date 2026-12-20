@@ -58,10 +58,12 @@ if [[ -n $team ]]; then
   [[ $got == $team ]] || fail "$name is not signed by the same developer as Glyph Native."
 fi
 
-# Never touch an app that is open: the user may be mid-dictation or mid-recording in it.
-if [[ -n $(lsappinfo find "bundleid=$bundle" 2>/dev/null) ]] || { [[ -n $exe ]] && pgrep -f "/$name.app/Contents/MacOS/$exe" >/dev/null 2>&1; }; then
-  fail "Quit $name first, then try again."
-fi
+# Never touch an app that is open: the user may be mid-dictation or mid-recording in it. Only a copy
+# running from $apps counts: one open elsewhere (the user's own, while a test installs into a temp
+# folder) is not the one being replaced.
+running=$( { for asn in $(lsappinfo find "bundleid=$bundle" 2>/dev/null); do lsappinfo info -only bundlepath "$asn" 2>/dev/null; done
+             [[ -n $exe ]] && pgrep -fl "/Contents/MacOS/$exe" 2>/dev/null; } | grep -F "${apps%/}/" || true)
+[[ -n $running ]] && fail "Quit $name first, then try again."
 
 # Replace the copy that is already there under any name (the Jot disk image's app is Jot.app, a
 # Mac with it installed as Glyph Jot.app must not end up with two), else use the disk image's name.
