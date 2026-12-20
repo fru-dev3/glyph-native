@@ -55,8 +55,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <!-- The vault computer is the person's own machine on their own network or tailnet, reached over plain http. -->
-  <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+  <!-- Allow plain HTTP only to local network / Bonjour / private vault addresses; keep ATS enforced on public HTTPS. -->
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSBonjourServices</key><array><string>_glyph-vault._tcp</string><string>_glyph._tcp</string></array>
   <key>NSLocalNetworkUsageDescription</key><string>Glyph Native looks for your vault computer on this network.</string>
   <key>NSHumanReadableCopyright</key><string>© 2026 fru.dev</string>
