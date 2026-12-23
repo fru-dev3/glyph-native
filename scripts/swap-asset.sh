@@ -14,8 +14,9 @@ cp "$file" "$tmp/$wait_"
 try() { local n; for n in 1 2 3 4 5; do "$@" && return 0; echo "swap-asset: try $n of 5 failed" >&2; sleep $pause; done; return 1; }
 try gh release upload $tag "$tmp/$wait_" --repo $repo --clobber || { echo "swap-asset: $name did not upload; the old one is still up"; exit 1; }
 # The waiting file's id, read signed out: gh lookups are refused to agents (2026-12-21).
+# GitHub keeps a signed-out answer for a minute, which would hide the second file of a release: ?fresh= asks anew.
 find_id() {
-  id=$(curl -sf -m 30 "https://api.github.com/repos/$repo/releases/tags/$tag" | python3 -I -c '
+  id=$(curl -sf -m 30 "https://api.github.com/repos/$repo/releases/tags/$tag?fresh=$(date +%s)$RANDOM" | python3 -I -c '
 import json, sys
 want, size = sys.argv[1], int(sys.argv[2])
 print(next((a["id"] for a in json.load(sys.stdin)["assets"] if a["name"] == want and a["size"] == size and a["state"] == "uploaded"), ""))' "$wait_" "$(stat -f %z "$file")" 2>/dev/null)
