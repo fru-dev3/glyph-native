@@ -40,40 +40,6 @@ struct CardArt: View {
                     let p = CGPoint(x: c.x + cos(a) * (r - 13), y: c.y + sin(a) * (r - 13))
                     ctx.fill(Path(ellipseIn: CGRect(x: p.x - 1.5, y: p.y - 1.5, width: 3, height: 3)), with: faint)
                 }
-            case "well":
-                // A pulse, with today's beat picked out.
-                var p = Path()
-                let pts: [(Double, Double)] = [(0, 0.5), (0.18, 0.5), (0.26, 0.2), (0.36, 0.85), (0.46, 0.5), (0.62, 0.5), (0.7, 0.33), (0.78, 0.62), (0.86, 0.5), (1, 0.5)]
-                for (i, q) in pts.enumerated() {
-                    let pt = CGPoint(x: q.0 * w, y: q.1 * h)
-                    i == 0 ? p.move(to: pt) : p.addLine(to: pt)
-                }
-                ctx.stroke(p, with: strong, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                let dot = CGPoint(x: 0.36 * w, y: 0.85 * h)
-                ctx.fill(Path(ellipseIn: CGRect(x: dot.x - 4, y: dot.y - 4, width: 8, height: 8)), with: strong)
-            case "crm":
-                // People, joined up: the ones you have seen to solid, the rest waiting.
-                let pts: [(Double, Double)] = [(0.1, 0.25), (0.42, 0.1), (0.78, 0.3), (0.2, 0.75), (0.55, 0.6), (0.9, 0.82)]
-                var lines = Path()
-                for (a, b) in [(0, 1), (1, 2), (0, 3), (3, 4), (4, 2), (4, 5)] {
-                    lines.move(to: CGPoint(x: pts[a].0 * w, y: pts[a].1 * h))
-                    lines.addLine(to: CGPoint(x: pts[b].0 * w, y: pts[b].1 * h))
-                }
-                ctx.stroke(lines, with: faint, lineWidth: 1.5)
-                for (i, q) in pts.enumerated() {
-                    let r: Double = i == 4 ? 7 : 5
-                    let rect = CGRect(x: q.0 * w - r, y: q.1 * h - r, width: r * 2, height: r * 2)
-                    ctx.fill(Path(ellipseIn: rect), with: i % 2 == 0 ? strong : faint)
-                }
-            case "omega":
-                // Rings closing on one goal, open at the foot: the letter the app is named for.
-                let c = CGPoint(x: w - min(w, h) / 2 - 3, y: h / 2)
-                for (i, r) in [min(w, h) / 2 - 3, min(w, h) / 2 - 13, min(w, h) / 2 - 23].enumerated() where r > 4 {
-                    var a = Path()
-                    a.addArc(center: c, radius: r, startAngle: .degrees(118), endAngle: .degrees(62), clockwise: false)
-                    ctx.stroke(a, with: i == 0 ? strong : faint, style: StrokeStyle(lineWidth: i == 0 ? 5 : 3, lineCap: .round))
-                }
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - 4, y: c.y - 4, width: 8, height: 8)), with: strong)
             default:
                 // Studio: agents on a mesh, one of them working.
                 let cols = 4, rows = 3

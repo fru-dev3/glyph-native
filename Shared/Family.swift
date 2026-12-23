@@ -30,17 +30,16 @@ public struct FamilyApp: Identifiable, Hashable, Sendable {
 }
 
 public enum Family {
+    /// Retired 2026-12-23 to focus on the core: not listed, installed or suggested anywhere here. The hub
+    /// still names some of them, so lists built from what it sends leave these out. The chat's agents for
+    /// Well, CRM and Omega stay: they write to the vault, which needs no app.
+    public static let retired: Set<String> = ["well", "wealth", "life", "crm", "omega", "connect"]
+
     public static let apps: [FamilyApp] = [
         FamilyApp(id: "jot", name: "Glyph Jot", job: "Capture your ideas locally", scheme: "jot",
                   iosBundle: "dev.fru.jot", macBundle: "dev.fru.jot.mac", onTestFlight: true),
         FamilyApp(id: "time", name: "Glyph Time", job: "Time tracking that tracks itself", scheme: "glyph-time",
                   iosBundle: "dev.fru.time.ios", macBundle: "dev.fru.time", onTestFlight: false),
-        FamilyApp(id: "well", name: "Glyph Well", job: "Wellness, fitness and health, in one log", scheme: "glyph-well",
-                  iosBundle: "dev.fru.well.ios", macBundle: "dev.fru.well", onTestFlight: false),
-        FamilyApp(id: "crm", name: "Glyph CRM", job: "Everyone and everything you know", scheme: "glyph-crm",
-                  iosBundle: "dev.fru.crm.ios", macBundle: "dev.fru.crm", onTestFlight: false),
-        FamilyApp(id: "omega", name: "Glyph Omega", job: "Your mission, where agents can read it", scheme: "glyph-omega",
-                  iosBundle: "dev.fru.omega.ios", macBundle: "dev.fru.omega", onTestFlight: false),
         FamilyApp(id: "studio", name: "Glyph Bot", job: "Where your agents get to work", scheme: "glyph-studio",
                   iosBundle: "dev.fru.studio.ios", macBundle: "dev.fru.studio", onTestFlight: false),
         // Mac only, and its own repo (a Tauri app): no iPhone app, and
@@ -51,12 +50,6 @@ public enum Family {
         // of the family's four layers, and leaving it off was the page saying it does not exist.
         FamilyApp(id: "ibis", name: "Glyph Ibis", job: "Global context for your agents", scheme: "",
                   iosBundle: nil, macBundle: nil, onTestFlight: false, site: "https://glyph.fru.dev/ibis"),
-        FamilyApp(id: "connect", name: "Glyph Connect", job: "Plug your agents into the apps you use", scheme: "glyph-connect",
-                  iosBundle: "dev.fru.connect.ios", macBundle: "dev.fru.connect", onTestFlight: false),
-        FamilyApp(id: "wealth", name: "Glyph Wealth", job: "The AI ledger that never guesses", scheme: "glyph-wealth",
-                  iosBundle: "dev.fru.wealth.ios", macBundle: "dev.fru.wealth", onTestFlight: false),
-        FamilyApp(id: "life", name: "Glyph Life", job: "The paperwork handles itself", scheme: "glyph-life",
-                  iosBundle: "dev.fru.life.ios", macBundle: "dev.fru.life", onTestFlight: false),
         FamilyApp(id: "travel", name: "Glyph X", job: "Travel and exploration", scheme: "glyph-travel",
                   iosBundle: "dev.fru.travel.ios", macBundle: "dev.fru.travel", onTestFlight: false),
     ]
@@ -72,13 +65,12 @@ import UIKit
 /// Drawn wherever the app is shown big. The other asset, `mark-<id>`, is the head alone with the
 /// figure cut away: it was made for the 36pt rows the Apps page used to be, where six whole
 /// figures read as one shape. On a tile it is not the app's logo, it is a crop of it, which is
-/// why Glyph Jot showed as a bare capsule and Glyph Well as a plain heart (Fru, 2026-11-11: "use
+/// why Glyph Jot showed as a bare capsule (Fru, 2026-11-11: "use
 /// the correct Glyph logos"). The crop is still right where the picture is tiny, as on the Now
 /// card's 24pt badge, and nowhere else.
 ///
-/// Three of the family (Connect, Wealth, Life) have no artwork in this catalogue yet, and a
-/// missing image draws as nothing at all, so those fall back to a plain tile in the app's colour
-/// rather than a hole.
+/// A missing image draws as nothing at all, so an app with no artwork in this catalogue falls back
+/// to a plain tile in the app's colour rather than a hole.
 public struct GlyphAppIcon: View {
     private let id: String
     private let size: CGFloat

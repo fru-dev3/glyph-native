@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// An agent's face (moved from Glyph Bot to GlyphCapture on 2026-10-30, so every Glyph app's agents share it): two white eyes and a mouth on the agent's tile, alive the way a character is
 /// (Grok's companions, Duolingo's Lily, Brilliant's Koji): it blinks and breathes at rest, leans in
@@ -21,14 +24,17 @@ public struct FacePose: Equatable {
     public var arcs: CGFloat = 0         // 1: happy ^ ^ eyes
     public var tilt: CGFloat = 0         // degrees
     public var scale: CGFloat = 1
+    /// The head's turn round its sphere (degrees, positive to the right as you look at it) and nod
+    /// (positive up); `FaceSphere` caps them at 28 and 12.
+    public var yaw: CGFloat = 0, pitch: CGFloat = 0
 
     public static func of(_ mood: FaceMood) -> FacePose {
         var p = FacePose()
         switch mood {
         case .rest: break
-        case .listening: p.eyeW = 0.15; p.eyeH = 0.22; p.gazeY = 0.05; p.smile = 0.35; p.mouthW = 0.2; p.scale = 1.04
+        case .listening: p.eyeW = 0.15; p.eyeH = 0.22; p.gazeY = 0.05; p.smile = 0.35; p.mouthW = 0.2; p.scale = 1.04; p.pitch = 4
         case .thinking: p.eyeH = 0.15; p.gazeX = 0.07; p.gazeY = -0.07; p.smile = 0.05; p.mouthW = 0.16
-        case .speaking: p.smile = 0.3; p.open = 0.45
+        case .speaking: p.smile = 0.3; p.open = 0.45; p.yaw = 10 // turned a little toward its words
         case .asking: p.eyeW = 0.14; p.eyeH = 0.21; p.smile = 0.2; p.mouthW = 0.18; p.tilt = -7
         case .happy: p.arcs = 1; p.smile = 1; p.mouthW = 0.32; p.open = 0.25
         case .sad: p.eyeH = 0.14; p.eyeY = 0.53; p.gazeY = 0.05; p.smile = -0.7; p.mouthW = 0.2; p.mouthY = 0.76
@@ -40,7 +46,8 @@ public struct FacePose: Equatable {
         func m(_ x: CGFloat, _ y: CGFloat) -> CGFloat { x + (y - x) * t }
         return FacePose(eyeW: m(a.eyeW, b.eyeW), eyeH: m(a.eyeH, b.eyeH), eyeGap: m(a.eyeGap, b.eyeGap), eyeY: m(a.eyeY, b.eyeY),
                         gazeX: m(a.gazeX, b.gazeX), gazeY: m(a.gazeY, b.gazeY), smile: m(a.smile, b.smile), mouthW: m(a.mouthW, b.mouthW),
-                        mouthY: m(a.mouthY, b.mouthY), open: m(a.open, b.open), arcs: m(a.arcs, b.arcs), tilt: m(a.tilt, b.tilt), scale: m(a.scale, b.scale))
+                        mouthY: m(a.mouthY, b.mouthY), open: m(a.open, b.open), arcs: m(a.arcs, b.arcs), tilt: m(a.tilt, b.tilt), scale: m(a.scale, b.scale),
+                        yaw: m(a.yaw, b.yaw), pitch: m(a.pitch, b.pitch))
     }
 
     /// The living part: blinks, breath, the thinking glance, talking, the hop and the wink, at time
@@ -86,18 +93,26 @@ public struct FacePose: Equatable {
     }
 }
 
-/// The features only (white), drawn in a square; the caller draws the tile behind.
+/// The features only (white), drawn in a square; the caller draws the tile behind. Moving, it is a
+/// `FaceRig`: springs carry it between moods, the eyes lead and the head follows, it blinks at
+/// random, glances about at rest and (on the Mac, in the key window) turns gently toward the pointer.
+/// Small faces draw at 30 fps, large ones or any under `.faceFullRate()` at 60; off screen, none.
 public struct FaceFeatures: View {
     var mood: FaceMood
     var size: CGFloat
     var seed: Int = 0
     var ink: Color = .white
-    public init(mood: FaceMood, size: CGFloat, seed: Int = 0, ink: Color = .white) { self.mood = mood; self.size = size; self.seed = seed; self.ink = ink }
+    public init(mood: FaceMood, size: CGFloat, seed: Int = 0, ink: Color = .white) {
+        self.mood = mood; self.size = size; self.seed = seed; self.ink = ink
+        _rig = State(initialValue: FaceRig(seed: Double(abs(seed) % 997) / 997, mood: mood))
+    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var from = FacePose.of(.rest)
-    @State private var changed = Date.distantPast
+    @Environment(\.faceFullRate) private var fullRate
+    @Environment(\.faceInBody) private var inBody
+    @State private var rig: FaceRig
     @State private var wink: Date?
+    @State private var visible = true
 
     /// Tests and screenshots can ask for Reduce Motion: STUDIO_REDUCE_MOTION=1.
     public static let forceStill = ProcessInfo.processInfo.environment["STUDIO_REDUCE_MOTION"] == "1"
@@ -108,29 +123,54 @@ public struct FaceFeatures: View {
                 FaceDrawing(pose: .of(mood), blink: 0, winkL: 0, hop: 0, size: size, ink: ink)
                     .animation(.easeOut(duration: 0.2), value: mood)
             } else {
-                TimelineView(.animation(minimumInterval: 1 / 60)) { ctx in
-                    let now = ctx.date.timeIntervalSinceReferenceDate
-                    let since = ctx.date.timeIntervalSince(changed)
-                    let k = CGFloat(min(1, max(0, since / 0.24)))
-                    let eased = 1 - (1 - k) * (1 - k) // ease-out, 240 ms
-                    let base = FacePose.mix(from, .of(mood), eased)
-                    let live = base.alive(mood, t: now, since: since, seed: seed, wink: wink?.timeIntervalSinceReferenceDate)
-                    FaceDrawing(pose: live.0, blink: live.blink, winkL: live.winkL, hop: live.hop, size: size, ink: ink)
+                TimelineView(.animation(minimumInterval: 1 / (fullRate || size >= 56 ? 60 : 30), paused: !visible)) { ctx in
+                    let live = frame(ctx.date.timeIntervalSinceReferenceDate)
+                    FaceDrawing(pose: live.pose, blink: live.blink, winkL: live.winkL, hop: live.hop, size: size, ink: ink)
                 }
             }
         }
         .frame(width: size, height: size)
         .contentShape(Rectangle())
         .onTapGesture { if !reduceMotion && !Self.forceStill { wink = .now } }
-        .onChange(of: mood) { old, _ in
-            // Start the change from where the face was (close enough: the old mood's pose).
-            from = .of(old); changed = .now
-        }
+        #if os(macOS)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rig.frame = $0 }
+        #endif
+        .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
         .accessibilityHidden(true)
+    }
+
+    private func frame(_ now: Double) -> (pose: FacePose, blink: CGFloat, winkL: CGFloat, hop: CGFloat) {
+        rig.set(mood, at: now)
+        #if os(macOS)
+        rig.pointer = nil
+        if mood == .rest, NSApp.isActive, let w = NSApp.keyWindow, let cv = w.contentView {
+            let p = w.mouseLocationOutsideOfEventStream
+            let f = rig.frame
+            rig.pointer = FaceRig.gaze(dx: p.x - f.midX, dy: (cv.bounds.height - p.y) - f.midY, size: size)
+        }
+        #endif
+        var (pose, blink) = rig.step(to: now)
+        // Happy: one hop on arrival (0.45 s), unless a `faceBody` hops the whole tile.
+        var hop: CGFloat = 0
+        let since = now - rig.since
+        if !inBody, mood == .happy, since < 0.45 { hop = CGFloat(sin(.pi * since / 0.45)) * 0.09 }
+        // A tap: a wink and a little hop (0.5 s).
+        var winkL: CGFloat = 0
+        if let w = wink?.timeIntervalSinceReferenceDate, now - w < 0.5, now >= w {
+            let k = (now - w) / 0.5
+            winkL = CGFloat(sin(.pi * k))
+            if !inBody { hop = max(hop, CGFloat(sin(.pi * k)) * 0.06) }
+            pose.smile = max(pose.smile, 0.8)
+            blink = 0
+        }
+        return (pose, blink, winkL, hop)
     }
 }
 
-/// One still frame.
+/// One still frame. The features sit on a sphere as wide as the tile: a turned head moves each edge
+/// round it (`FaceSphere.map`), so the near eye widens and the far one narrows toward the edge.
 public struct FaceDrawing: View {
     let pose: FacePose
     let blink: CGFloat, winkL: CGFloat, hop: CGFloat
@@ -145,6 +185,11 @@ public struct FaceDrawing: View {
             ctx.rotate(by: .degrees(pose.tilt))
             ctx.scaleBy(x: pose.scale, y: pose.scale)
             ctx.translateBy(x: -w / 2, y: -w / 2)
+            let yaw = Double(min(FaceSphere.maxYaw, max(-FaceSphere.maxYaw, pose.yaw)))
+            let nod = -Double(min(FaceSphere.maxPitch, max(-FaceSphere.maxPitch, pose.pitch)))
+            func X(_ x: CGFloat) -> CGFloat { FaceSphere.map(x, center: w / 2, radius: w / 2, turn: yaw) }
+            func Y(_ y: CGFloat) -> CGFloat { FaceSphere.map(y, center: w / 2, radius: w / 2, turn: nod) }
+            func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: X(x), y: Y(y)) }
             let cx = w / 2 + pose.gazeX * w, ey = pose.eyeY * w + pose.gazeY * w
             let line = max(1.4, w * 0.07)
             for (i, side) in [-1.0, 1.0].enumerated() {
@@ -153,13 +198,15 @@ public struct FaceDrawing: View {
                 if pose.arcs > 0.5 {
                     // ^ eyes
                     var p = Path()
-                    p.move(to: CGPoint(x: x - pose.eyeW * w * 0.7, y: ey + pose.eyeH * w * 0.15))
-                    p.addQuadCurve(to: CGPoint(x: x + pose.eyeW * w * 0.7, y: ey + pose.eyeH * w * 0.15),
-                                   control: CGPoint(x: x, y: ey - pose.eyeH * w * 0.55))
+                    p.move(to: P(x - pose.eyeW * w * 0.7, ey + pose.eyeH * w * 0.15))
+                    p.addQuadCurve(to: P(x + pose.eyeW * w * 0.7, ey + pose.eyeH * w * 0.15),
+                                   control: P(x, ey - pose.eyeH * w * 0.55))
                     ctx.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: line, lineCap: .round))
                 } else {
                     let h = max(line * 0.9, pose.eyeH * w * (1 - shut))
-                    let r = CGRect(x: x - pose.eyeW * w / 2, y: ey - h / 2, width: pose.eyeW * w, height: h)
+                    let x0 = X(x - pose.eyeW * w / 2), x1 = X(x + pose.eyeW * w / 2)
+                    let y0 = Y(ey - h / 2), y1 = Y(ey + h / 2)
+                    let r = CGRect(x: x0, y: y0, width: max(0.5, x1 - x0), height: max(0.5, y1 - y0))
                     ctx.fill(Path(roundedRect: r, cornerRadius: min(r.width, r.height) / 2), with: .color(ink))
                 }
             }
@@ -168,20 +215,34 @@ public struct FaceDrawing: View {
             if pose.open > 0.08 {
                 let h = pose.open * w * 0.16 + line * 0.6
                 var p = Path()
-                p.move(to: CGPoint(x: mx - mw / 2, y: my - h * 0.2))
-                p.addQuadCurve(to: CGPoint(x: mx + mw / 2, y: my - h * 0.2), control: CGPoint(x: mx, y: my - h * 0.2 - pose.smile * w * 0.04))
-                p.addQuadCurve(to: CGPoint(x: mx - mw / 2, y: my - h * 0.2), control: CGPoint(x: mx, y: my + h * 1.6))
+                p.move(to: P(mx - mw / 2, my - h * 0.2))
+                p.addQuadCurve(to: P(mx + mw / 2, my - h * 0.2), control: P(mx, my - h * 0.2 - pose.smile * w * 0.04))
+                p.addQuadCurve(to: P(mx - mw / 2, my - h * 0.2), control: P(mx, my + h * 1.6))
                 p.closeSubpath()
                 ctx.fill(p, with: .color(ink))
             } else {
                 var p = Path()
-                p.move(to: CGPoint(x: mx - mw / 2, y: my))
-                p.addQuadCurve(to: CGPoint(x: mx + mw / 2, y: my), control: CGPoint(x: mx, y: my + pose.smile * w * 0.16))
+                p.move(to: P(mx - mw / 2, my))
+                p.addQuadCurve(to: P(mx + mw / 2, my), control: P(mx, my + pose.smile * w * 0.16))
                 ctx.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: line, lineCap: .round))
             }
         }
         .frame(width: size, height: size)
     }
+}
+
+public extension EnvironmentValues {
+    /// Faces here draw at the full frame rate (the open chat); elsewhere small ones draw at 30 fps.
+    @Entry var faceFullRate = false
+}
+extension EnvironmentValues {
+    /// Set by `faceBody`: the tile hops, so the features do not hop again inside it.
+    @Entry var faceInBody = false
+}
+
+public extension View {
+    /// Every face inside draws at the full frame rate (the open chat).
+    func faceFullRate(_ on: Bool = true) -> some View { environment(\.faceFullRate, on) }
 }
 
 extension FaceMood {
@@ -306,5 +367,104 @@ private struct Settle<T: Equatable & Sendable>: ViewModifier {
                 SpringKeyframe(1, duration: 0.45, spring: .bouncy)
             }
         }
+    }
+}
+
+// MARK: The tile's own motion (2026-12-04, adapted from AppuBot's botMotion.ts and botAvatar.css, Apache 2.0)
+
+public extension View {
+    /// An agent's whole tile (its shape with the face on it) alive as one body. Thinking, where `dots`
+    /// is on (the open chat), it shrinks into the middle of three dots of its `color` that light in
+    /// turn, and grows back when words arrive. Turning happy it hops once, squashing and stretching
+    /// with its volume kept (`FaceBody.squash`). Pressed it squashes to 1.1 x 0.88 and springs back
+    /// past its size. With Reduce Motion none of it: only the face's expression changes.
+    func faceBody(mood: FaceMood, color: Color, size: CGFloat, dots: Bool = false) -> some View {
+        modifier(FaceBody(mood: mood, color: color, size: size, dots: dots))
+    }
+}
+
+public struct FaceBody: ViewModifier {
+    let mood: FaceMood, color: Color, size: CGFloat, dots: Bool
+
+    /// Volume-preserving squash (k > 0: wider and shorter) or stretch (k < 0), as (x, y) scales.
+    public static func squash(_ k: Double) -> (x: Double, y: Double) { (1 / (1 - k), 1 - k) }
+    /// The three dots, as fractions of the tile: radius, spacing, the body's shrunk scale, unlit
+    /// opacity, and one cycle in seconds (each dot lit for its last third).
+    static let dotR = 0.098, dotGap = 0.314, shrunk = 0.223, dim = 0.55, cycle = 1.38
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @GestureState private var pressed = false
+    @State private var hops = 0
+    private var still: Bool { reduceMotion || FaceFeatures.forceStill }
+
+    struct Hop { var sx = 1.0, sy = 1.0, y = 0.0 }
+
+    public func body(content: Content) -> some View {
+        let folded = dots && mood == .thinking && !still
+        let s = Self.self
+        content
+            .environment(\.faceInBody, true)
+            .animation(.spring(response: 0.32, dampingFraction: 0.8)) { $0.scaleEffect(folded ? s.shrunk : 1) }
+            .animation(folded ? .easeIn(duration: 0.09).delay(0.18) : .easeOut(duration: 0.1).delay(0.07)) { $0.opacity(folded ? 0 : 1) }
+            .overlay {
+                if dots && !still {
+                    TimelineView(.animation(minimumInterval: 1 / 30, paused: !folded)) { ctx in
+                        let t = ctx.date.timeIntervalSinceReferenceDate
+                        ZStack {
+                            ForEach(0..<3, id: \.self) { i in
+                                // Left lights first, then the middle, then the right.
+                                let k = Self.lit(t + Double(2 - i) * s.cycle / 3)
+                                Circle().fill(color)
+                                    .frame(width: 2 * s.dotR * size, height: 2 * s.dotR * size)
+                                    .scaleEffect(1 + 0.21 * k)
+                                    .offset(y: -0.021 * size * k)
+                                    .opacity(s.dim + (1 - s.dim) * k)
+                                    .scaleEffect(folded || i == 1 ? 1 : 0.01)
+                                    .offset(x: CGFloat(i - 1) * s.dotGap * size)
+                                    .opacity(folded ? 1 : 0)
+                                    .animation(folded ? .easeOut(duration: 0.1).delay(i == 1 ? 0.18 : 0.27) : .easeIn(duration: 0.1), value: folded)
+                            }
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+            .keyframeAnimator(initialValue: Hop(), trigger: hops) { v, h in
+                v.scaleEffect(x: h.sx, y: h.sy, anchor: .bottom).offset(y: -h.y * size)
+            } keyframes: { _ in
+                // A soft crouch, up and a soft landing, settled inside a second.
+                KeyframeTrack(\.sx) {
+                    CubicKeyframe(1, duration: 0.08)
+                    CubicKeyframe(Self.squash(0.06).x, duration: 0.13)
+                    CubicKeyframe(Self.squash(-0.05).x, duration: 0.15)
+                    CubicKeyframe(1, duration: 0.19)
+                    CubicKeyframe(Self.squash(0.04).x, duration: 0.09)
+                    CubicKeyframe(1, duration: 0.2)
+                }
+                KeyframeTrack(\.sy) {
+                    CubicKeyframe(1, duration: 0.08)
+                    CubicKeyframe(Self.squash(0.06).y, duration: 0.13)
+                    CubicKeyframe(Self.squash(-0.05).y, duration: 0.15)
+                    CubicKeyframe(1, duration: 0.19)
+                    CubicKeyframe(Self.squash(0.04).y, duration: 0.09)
+                    CubicKeyframe(1, duration: 0.2)
+                }
+                KeyframeTrack(\.y) {
+                    CubicKeyframe(0, duration: 0.21)
+                    CubicKeyframe(0.07, duration: 0.2)
+                    CubicKeyframe(0, duration: 0.2)
+                }
+            }
+            .scaleEffect(x: pressed && !still ? 1.1 : 1, y: pressed && !still ? 0.88 : 1, anchor: .bottom)
+            .animation(pressed ? .easeOut(duration: 0.09) : .timingCurve(0.34, 2.1, 0.55, 1, duration: 0.5), value: pressed)
+            .simultaneousGesture(LongPressGesture(minimumDuration: 30, maximumDistance: 12).updating($pressed) { v, s, _ in s = v })
+            .onChange(of: mood) { old, new in if new == .happy, old != .happy, !still { hops += 1 } }
+    }
+
+    /// How lit a dot is `t` seconds into its cycle: dim, then lit for the last third, 0..1.
+    static func lit(_ t: Double) -> Double {
+        let x = t.truncatingRemainder(dividingBy: cycle) / cycle
+        guard x >= 2.0 / 3 else { return 0 }
+        return sin((x - 2.0 / 3) * 3 * .pi)
     }
 }

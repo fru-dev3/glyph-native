@@ -56,21 +56,13 @@ public enum Release {
                     repo: "fru-dev3/glyph-studio", asset: "Glyph-Cast.dmg", tag: "cast", macBundle: "dev.fru.capture", group: "Tools"),
         ReleasedApp(id: "time", name: "Glyph Time", job: "Where your hours go",
                     repo: "fru-dev3/glyph-studio", asset: "Glyph-Time.dmg", tag: "time", macBundle: "dev.fru.time", group: "Tools"),
-        ReleasedApp(id: "connect", name: "Glyph Connect", job: "Where tools plug in", repo: "fru-dev3/glyph-studio", asset: "Glyph-Connect.dmg", tag: "connect", macBundle: "dev.fru.connect", group: "Tools"),
-        ReleasedApp(id: "well", name: "Glyph Well", job: "Fitness, nutrition and mood", repo: "fru-dev3/glyph-studio", asset: "Glyph-Well.dmg", tag: "well", macBundle: "dev.fru.well", group: "Your life"),
-        ReleasedApp(id: "crm", name: "Glyph CRM", job: "People, places, products, things", repo: "fru-dev3/glyph-studio", asset: "Glyph-CRM.dmg", tag: "crm", macBundle: "dev.fru.crm", group: "Your life"),
-        ReleasedApp(id: "omega", name: "Glyph Omega", job: "Mission, vision, values and goals", repo: "fru-dev3/glyph-studio", asset: "Glyph-Omega.dmg", tag: "omega", macBundle: "dev.fru.omega", group: "Your life"),
-        ReleasedApp(id: "wealth", name: "Glyph Wealth", job: "Accounts, spending and what it means", repo: "fru-dev3/glyph-studio", asset: "Glyph-Wealth.dmg", tag: "wealth", macBundle: "dev.fru.wealth", group: "Your life"),
-        ReleasedApp(id: "life", name: "Glyph Life", job: "Personal administration", repo: "fru-dev3/glyph-studio", asset: "Glyph-Life.dmg", tag: "life", macBundle: "dev.fru.life", group: "Your life"),
         ReleasedApp(id: "travel", name: "Glyph X", job: "Trips, bookings and documents", macBundle: "dev.fru.travel", group: "Your life"),
     ]
 
     /// The faint motif drawn behind each card, by app id: what the app is about.
     public static let motifs: [String: String] = [
         "studio": "sparkles", "jot": "waveform", "ibis": "globe", "rig": "terminal", "arena": "trophy",
-        "cast": "play.rectangle", "time": "clock", "connect": "point.3.connected.trianglepath.dotted",
-        "well": "waveform.path.ecg", "crm": "person.2", "omega": "target", "wealth": "chart.line.uptrend.xyaxis",
-        "life": "checklist", "travel": "map",
+        "cast": "play.rectangle", "time": "clock", "travel": "map",
     ]
 
     /// "0.1.7" from the URL GitHub redirects /releases/latest to (".../releases/tag/v0.1.7").

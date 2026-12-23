@@ -25,12 +25,6 @@ More at [glyph.fru.dev](https://glyph.fru.dev).
 | Glyph Time | A count-up on the screen's edge that shows where your hours go. | [glyph.fru.dev/time](https://glyph.fru.dev/time) |
 | Glyph Arena | Runs the same job across AI models and recipes and scores the results. | [glyph.fru.dev/arena](https://glyph.fru.dev/arena) |
 | Glyph Cast | Screen videos, cleaned up. | [glyph.fru.dev/cast](https://glyph.fru.dev/cast) |
-| Glyph Wealth | Accounts, balances and net worth, with no bank login. | [glyph.fru.dev](https://glyph.fru.dev) |
-| Glyph Well | A health and fitness log. | [glyph.fru.dev](https://glyph.fru.dev) |
-| Glyph Omega | Missions and goals. | [glyph.fru.dev](https://glyph.fru.dev) |
-| Glyph CRM | People and accounts. | [glyph.fru.dev](https://glyph.fru.dev) |
-| Glyph Connect | Connections for your agents. | [glyph.fru.dev](https://glyph.fru.dev) |
-| Glyph Life | Bills and renewals. | [glyph.fru.dev](https://glyph.fru.dev) |
 
 Every app is free. Glyph Native (this repository, MIT), Glyph Bot
 ([glyph-studio](https://github.com/fru-dev3/glyph-studio)), its engine

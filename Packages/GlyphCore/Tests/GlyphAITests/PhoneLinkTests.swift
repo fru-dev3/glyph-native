@@ -105,7 +105,7 @@ final class PhoneLinkTests: XCTestCase {
     }
 
     func testWhoMayConnect() {
-        for ok in ["127.0.0.1", "192.168.1.20", "10.0.0.4", "172.20.1.1", "100.100.1.2", "::ffff:192.168.1.2", "fe80::1%en0", "fd7a:115c:a1e0::1"] {
+        for ok in ["127.0.0.1", "192.168.1.20", "10.20.30.4", "172.20.1.1", "100.100.1.2", "::ffff:192.168.1.2", "fe80::1%en0", "fd7a:115c:a1e0::1"] {
             XCTAssertTrue(GlyphPhoneLink.allowed(ok), ok)
         }
         for no in ["8.8.8.8", "100.200.1.1", "2001:db8::1"] { XCTAssertFalse(GlyphPhoneLink.allowed(no), no) }
@@ -121,7 +121,7 @@ final class PhoneLinkTests: XCTestCase {
         XCTAssertNil(GlyphHub.token(in: "http://hub:7071"))
         XCTAssertEqual(GlyphHub.address("http://hub:7071", token: nil), "http://hub:7071")
         XCTAssertTrue(GlyphHub.isTailnet("http://glyph:t@100.70.1.2:7075"))
-        XCTAssertTrue(GlyphHub.isTailnet("http://mac.tail1234.ts.net:7075"))
+        XCTAssertTrue(GlyphHub.isTailnet("http://studio.example.ts.net:7075"))
         XCTAssertFalse(GlyphHub.isTailnet("http://192.168.1.5:7075"))
         XCTAssertEqual(GlyphHub.pairLink(app: "jot", address: "http://192.168.1.5:7075", name: "Test Mac", code: "K7M2PQ9X", bonjour: "Test Mac"),
                        "https://glyph.fru.dev/pair#app=jot&url=http%3A%2F%2F192.168.1.5%3A7075&name=Test%20Mac&code=K7M2PQ9X&bonjour=Test%20Mac")

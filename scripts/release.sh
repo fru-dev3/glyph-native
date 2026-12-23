@@ -54,11 +54,9 @@ cp "$dmg" dist/Glyph-Native.dmg
 
 notes="Glyph Native $version: one install for every Glyph app. Signed and notarized; needs macOS 26 on Apple silicon."
 printf %s "$version" > dist/version.txt
-if gh release view $tag --repo $repo >/dev/null 2>&1; then
-  gh release edit $tag --repo $repo --title "Glyph Native $version" --notes "${notes:-Glyph Native $version}" --latest=false >/dev/null
-else
-  gh release create $tag --repo $repo --title "Glyph Native $version" --notes "${notes:-Glyph Native $version}" --latest=false
-fi
+# Edit it, or create it the first time. No "gh release view": lookups with gh are refused to agents (2026-12-21).
+gh release edit $tag --repo $repo --title "Glyph Native $version" --notes "$notes" --latest=false >/dev/null \
+  || gh release create $tag --repo $repo --title "Glyph Native $version" --notes "$notes" --latest=false
 # Images first, version.txt last, each tried twice: a failed image upload once left version.txt saying
 # 0.6.9 beside no 0.6.9 image, so every Install link pointed at a missing file (2026-11-27).
 up() { gh release upload $tag "$@" --repo $repo --clobber || { sleep 5; gh release upload $tag "$@" --repo $repo --clobber; }; }

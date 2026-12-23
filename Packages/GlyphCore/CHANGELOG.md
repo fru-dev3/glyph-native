@@ -4,6 +4,50 @@ GlyphCore follows semantic versioning (the number is in `VERSION`). A change tha
 the on-disk format or breaks the public API is a major version, a new API a minor one, a
 fix a patch. Every change gets a line here, so an app can see what moved before it updates.
 
+## 0.28.1: the composer's ground is opaque (2026-12-05)
+
+- `GlyphComposer` draws its `page` ground fully opaque instead of at 96%, so text scrolled under the iPhone
+  bottom bar no longer reads through faintly below it. A `.clear` page stays clear.
+
+## 0.28.0: the banner can take a wide column's width (2026-12-05)
+
+- `GlyphBanner(maxWidth:)`, 460 by default as before; `.infinity` lets the card run the full width of a
+  wide content column (Glyph Native's Mac Installed page) instead of stopping short of it.
+
+## 0.27.1: the banner's X keeps a clear corner, and reports its frame (2026-12-05)
+
+- `GlyphBanner` with an X now tells its scene (`EnvironmentValues.glyphSceneClearsCorner`), and `GlyphScene`
+  draws no star or wisp in the top-right 48 pt square, so nothing twinkles under the X.
+- `banner`, `banner.action` and `banner.close` are `glyphProbe`s: same identifiers, and a Mac check that
+  set `GlyphTestFrames.record` now gets their frames to click.
+
+## 0.27.0: the family's night, a scene kit (2026-12-04)
+
+- `GlyphScene(wide:hero:figures:)` (new, GlyphCapture/GlyphScene.swift): Glyph Bot's "Answer from your iPhone" night
+  ported for every app. An office-green sky, twinkling stars and sparkles (3.4 s), a moon with craters, two wisps, a
+  hill rising right, a cream cloud floating 3.5 pt over 5.6 s with the app's figures over it, and the app's hero on
+  the hill. The hero closure gets the scene clock in seconds (0 when still). Reduce Motion or STUDIO_REDUCE_MOTION=1:
+  a still frame. `GlyphScene(wide:hero:)` when the cloud carries nothing.
+- `GlyphNight` (new): the night's colours (skyTop 03190A, skyLow 0A3A17, ground 135A25, cream F5F5F7, shade E6E6EA).
+- `GlyphBanner(title:lead:action:sceneHeight:perform:close:scene:)` (new): the scene on top, a bold title, one
+  sentence, one office-green button, an X on the scene when `close` is given; at most 460 wide. Identifiers
+  `banner`, `banner.action`, `banner.close`. First used by Glyph Jot's empty library (Mac and iPhone).
+
+## 0.26.0: faces move on springs (2026-12-04)
+
+- `FaceRig`, `FaceSpring`, `FaceSphere`, `FaceBlink`, `faceMotionSeed` (new, GlyphCapture/FaceRig.swift): every face's
+  motion is damped springs (head 1.6 Hz / 0.86, eyes 6.5 / 0.92, size 4.5 / 0.8, happy 3.6 / 1; semi-implicit Euler
+  capped at 120 Hz), the eyes lead and the head follows 130 ms later, the head turns on a sphere (yaw up to 28,
+  pitch up to 12 degrees, the far side narrows), natural blinks (70 / 40 / 140 ms, every 2.2 to 5.7 s, a double
+  one time in five), a glance now and then at rest, and on the Mac, in the key window, a gentle turn toward the
+  pointer. Adapted from AppuBot (Apache 2.0); see NOTICE.
+- `FaceFeatures` keeps its signature and draws through the rig: 30 fps for small faces, 60 for large ones or under
+  the new `.faceFullRate()`, none off screen. Reduce Motion unchanged: still, expression only.
+- `FacePose.yaw`, `FacePose.pitch` (new fields, default 0): speaking turns a little toward its words, listening looks up.
+- `.faceBody(mood:color:size:dots:)` (new): the whole tile thinking shrinks into the middle of three dots that light
+  in turn (where `dots` is on), hops once with its volume kept when it turns happy (`FaceBody.squash`), and squashes
+  to 1.1 x 0.88 when pressed, springing back past its size. `FaceTile` is unchanged.
+
 ## 0.25.0: a Mac answers its own phones (2026-11-27)
 
 - `GlyphPhoneLink` (macOS): the phone link Glyph Native runs when "Share with my iPhone" is on. One listener on port

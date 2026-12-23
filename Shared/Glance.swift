@@ -51,77 +51,6 @@ public enum Glances {
         return (Glance("\(hm(today)) today", detail: top.map { "Most on \($0.project)" }), nil)
     }
 
-    // MARK: Omega (GET /omega: {"files": {path: text}}, or the same files read from the vault)
-
-    /// How many goals; the detail is the next open action tied to one (the soonest dated first).
-    public static func omega(_ files: [String: String], today: Date = .now) -> Glance? {
-        var goals: [String: String] = [:]
-        var actions: [(text: String, goal: String?, due: String)] = []
-        for (path, text) in files {
-            for raw in text.split(separator: "\n") {
-                let line = raw.trimmingCharacters(in: .whitespaces)
-                guard line.hasPrefix("- [ ] ") else { continue }
-                let body = String(line.dropFirst(6))
-                let tokens = body.split(separator: " ")
-                func token(_ key: String) -> String? { tokens.first { $0.hasPrefix("~\(key):") }.map { String($0.dropFirst(key.count + 2)) } }
-                let title = tokens.filter { !$0.hasPrefix("~") && !(($0.hasPrefix("@") || $0.hasPrefix("+")) && $0.count == 11) }.joined(separator: " ")
-                if path.hasSuffix("source/goals.md") {
-                    if let id = token("id"), token("status") != "archived" { goals[id] = title }
-                } else if path.hasSuffix("tasks.md"), let g = token("goal") {
-                    let due = tokens.first { $0.hasPrefix("@") && $0.count == 11 }.map { String($0.dropFirst()) } ?? "9999"
-                    actions.append((title, g, due))
-                }
-            }
-        }
-        guard !goals.isEmpty else { return nil }
-        let next = actions.sorted(by: { ($0.due, $0.text) < ($1.due, $1.text) }).first { !$0.text.isEmpty }
-        return Glance(goals.count == 1 ? "1 goal" : "\(goals.count) goals",
-                      detail: next.map { [$0.text, $0.goal.flatMap { goals[$0] }].compactMap { $0 }.joined(separator: ", for ") } ?? "No next action yet")
-    }
-
-    // MARK: Well (GET /well/context "entries", or data/apps/well/entries/*.jsonl)
-
-    /// How many logs today (the last one named in the detail); nothing logged, nothing shown.
-    public static func well(_ entries: [[String: Any]], now: Date = .now, calendar: Calendar = .current) -> Glance? {
-        var byID: [String: [String: Any]] = [:]
-        var deleted: Set<String> = []
-        for e in entries {
-            guard let id = e["id"] as? String else { continue }
-            switch e["event"] as? String {
-            case "log": byID[id] = e
-            case "delete": deleted.insert(id)
-            default: break
-            }
-        }
-        let today = byID.filter { !deleted.contains($0.key) }.values.compactMap { e -> (Date, String)? in
-            guard let s = (e["at"] ?? e["ts"]) as? String, let d = date(s), calendar.isDate(d, inSameDayAs: now) else { return nil }
-            let name = (e["name"] as? String) ?? (e["kind"] as? String)?.capitalized ?? "Entry"
-            return (d, name)
-        }.sorted { $0.0 < $1.0 }
-        guard let last = today.last else { return nil }
-        return Glance("\(today.count) today", detail: "Last: \(last.1), \(last.0.formatted(date: .omitted, time: .shortened))")
-    }
-
-    // MARK: CRM (GET /crm/snapshot "files", or data/apps/crm/proposals/*.jsonl)
-
-    /// Suggestions still waiting for a yes (the last line for an id wins); the names only in the detail.
-    public static func crm(_ proposalLines: [String]) -> Glance? {
-        var last: [String: (String, String)] = [:]   // id: (status, name)
-        var order: [String] = []
-        for line in proposalLines {
-            guard let o = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any], let id = o["id"] as? String else { continue }
-            if last[id] == nil { order.append(id) }
-            last[id] = ((o["status"] as? String) ?? "pending", (o["name"] as? String) ?? "")
-        }
-        let waiting = order.filter { last[$0]?.0 == "pending" }
-        guard !waiting.isEmpty else { return nil }
-        var names: [String] = []
-        for id in waiting.reversed() { if let n = last[id]?.1, !n.isEmpty, !names.contains(n) { names.append(n) }; if names.count == 2 { break } }
-        let more = Set(waiting.compactMap { last[$0]?.1 }).count - names.count
-        let meta = names.isEmpty ? nil : names.joined(separator: ", ") + (more > 0 ? " and \(more) more" : "")
-        return Glance("\(waiting.count) to review", detail: meta)
-    }
-
     /// "2h 12m", "45m": short enough for the row's right edge.
     static func hm(_ s: TimeInterval) -> String {
         let m = Int(max(0, s) / 60)
@@ -168,7 +97,7 @@ public enum Router {
     /// The app's link with the words: each app's own handler takes `text`.
     public static func link(app: String, words: String) -> URL? {
         guard let a = Family.apps.first(where: { $0.id == app }) else { return nil }
-        let path = ["time": "talk", "well": "log", "crm": "talk", "omega": "talk", "jot": "note"][app] ?? ""
+        let path = ["time": "talk", "jot": "note"][app] ?? ""
         var c = URLComponents()
         c.scheme = a.scheme
         c.host = path

@@ -31,7 +31,6 @@ public struct A2UISurfaceView: View {
         A2UINode(id: "root", scope: "", depth: 0, ctx: A2UIContext(surface: surface, tint: tint, onAction: onAction))
             .frame(maxWidth: .infinity, alignment: .leading)
             .tint(tint)
-            .environment(\.colorScheme, .dark)
             // `.contain`, here and on every part that holds others: an identifier on a plain container is
             // handed down to its children and replaces theirs, so every button read as "a2ui-<surface>" and a
             // check could not find "a2ui-save" (found adopting it in Glyph X, 2026-11-22).
@@ -46,14 +45,29 @@ struct A2UIContext {
     let onAction: (A2UIAction) -> Void
 }
 
-/// The family's dark tokens, as the composer and the tag chips draw them.
+/// The family's tokens, as the composer and the tag chips draw them: dark on a dark phone, the system's light
+/// greys on a light one (Fru, 2026-11-29: the cards drew dark in light mode).
 enum A2UIStyle {
-    static let ground = Color(white: 0.11)       // the composer's bar, `glyphDisc`
-    static let raised = Color(white: 0.17)       // the composer's field
-    static let chip = Color(red: 0x1c / 255, green: 0x1c / 255, blue: 0x1e / 255)
-    static let edge = Color(red: 0x2c / 255, green: 0x2c / 255, blue: 0x2e / 255)
-    static let text = Color(red: 0xe6 / 255, green: 0xe6 / 255, blue: 0xea / 255)
-    static let quiet = Color(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
+    static let ground = pair(light: 0xF2F2F7, dark: 0x1C1C1C)   // the composer's bar, `glyphDisc`
+    static let raised = pair(light: 0xFFFFFF, dark: 0x2B2B2B)   // the composer's field
+    static let chip = pair(light: 0xE5E5EA, dark: 0x1C1C1E)
+    static let edge = pair(light: 0xD1D1D6, dark: 0x2C2C2E)
+    static let text = pair(light: 0x1C1C1E, dark: 0xE6E6EA)
+    static let quiet = pair(light: 0x6C6C70, dark: 0x8E8E93)
+
+    static func pair(light: Int, dark: Int) -> Color {
+        func rgb(_ v: Int) -> (CGFloat, CGFloat, CGFloat) { (CGFloat(v >> 16 & 255) / 255, CGFloat(v >> 8 & 255) / 255, CGFloat(v & 255) / 255) }
+        let l = rgb(light), d = rgb(dark)
+        #if os(iOS)
+        return Color(UIColor { $0.userInterfaceStyle == .dark
+            ? UIColor(red: d.0, green: d.1, blue: d.2, alpha: 1) : UIColor(red: l.0, green: l.1, blue: l.2, alpha: 1) })
+        #elseif os(macOS)
+        return Color(NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(red: d.0, green: d.1, blue: d.2, alpha: 1) : NSColor(red: l.0, green: l.1, blue: l.2, alpha: 1) })
+        #else
+        return Color(red: d.0, green: d.1, blue: d.2)
+        #endif
+    }
 }
 
 /// One component by id, in a scope (a template's item, for relative bindings).
@@ -63,6 +77,9 @@ struct A2UINode: View {
     let depth: Int
     let ctx: A2UIContext
     @Environment(\.openURL) private var openURL
+    /// A to-do's tick when its done is a plain value, not bound to the data model: the hub's to-dos come that
+    /// way, and a tap wrote nowhere, so the circle never filled (2026-11-29).
+    @State private var ticked: Bool?
 
     private var s: A2UISurface { ctx.surface }
     /// The parts that hold other controls, so their identifier must not replace their children's.
@@ -144,7 +161,7 @@ struct A2UINode: View {
             VStack(alignment: .leading, spacing: 0) { child(c["child"]?.string) }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(A2UIStyle.ground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.06)) }
+                .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(A2UIStyle.edge.opacity(0.6)) }
         case "Divider":
             if str(c, "axis") == "vertical" { Rectangle().fill(A2UIStyle.edge).frame(width: 1) }
             else { Rectangle().fill(A2UIStyle.edge).frame(height: 1).frame(maxWidth: .infinity) }
@@ -523,11 +540,11 @@ struct A2UINode: View {
     }
 
     private func todo(_ c: A2UIComponent) -> some View {
-        let done = flag(c, "done")
+        let done = ticked ?? flag(c, "done")
         let tags = (v(c, "tags")?.array ?? []).compactMap(\.string)
         return HStack(alignment: .top, spacing: 12) {
             Button {
-                write(c, "done", .bool(!done))
+                if s.binding(c["done"], scope: scope) != nil { write(c, "done", .bool(!done)) } else { ticked = !done }
                 if c["action"] != nil { fire(c) }
             } label: {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.system(size: 24))

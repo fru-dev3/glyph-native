@@ -16,11 +16,11 @@ public final class AnswersModel: ObservableObject {
     public init(base: URL?, model: String) { hub = Hub(base: base, model: model) }
 
     /// The apps that chat, in the catalog's order and with its names (Glyph Native first); one the vault computer
-    /// lists that is not in the catalog follows. Before the vault computer has answered, the catalog's own list.
+    /// lists that is not in the catalog follows, unless its app is retired (its stored choice is kept). Before the vault computer has answered, the catalog's own list.
     public var apps: [(id: String, name: String)] {
         let catalog = [("native", "Glyph Native")] + Family.apps.filter { $0.id != "arena" }.map { ($0.id, $0.name) }
         guard let s = settings else { return catalog }
-        return catalog.filter { s.surfaces.contains($0.0) } + s.surfaces.filter { id in !catalog.contains { $0.0 == id } }.map { ($0, "Glyph " + $0.capitalized) }
+        return catalog.filter { s.surfaces.contains($0.0) } + s.surfaces.filter { id in !Family.retired.contains(id) && !catalog.contains { $0.0 == id } }.map { ($0, "Glyph " + $0.capitalized) }
     }
 
     /// An SF Symbol for each choice (no vendor logos).

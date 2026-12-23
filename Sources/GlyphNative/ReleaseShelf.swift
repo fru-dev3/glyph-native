@@ -13,6 +13,8 @@ struct ReleaseShelfView: View {
     @FocusState private var searchFocused: Bool
     // A UI test keeps its own defaults, so it never writes the real window's choice.
     @AppStorage("sidebarShown", store: UITest.on ? UserDefaults(suiteName: "uitest.native") : nil) private var sidebarStored = true
+    /// The family's night (GlyphCore GlyphBanner) on the empty Installed page, until its X puts it away.
+    @AppStorage("banner.closed", store: UITest.on ? UserDefaults(suiteName: "uitest.native") : nil) private var bannerClosed = false
     // `--sidebar hidden` with --picture: the picture of a hidden sidebar without touching the saved choice.
     @State private var pictureHidden = CommandLine.arguments.contains("--picture")
         && CommandLine.arguments.firstIndex(of: "--sidebar").map { $0 + 1 < CommandLine.arguments.count && CommandLine.arguments[$0 + 1] == "hidden" } == true
@@ -279,7 +281,14 @@ struct ReleaseShelfView: View {
             VStack(alignment: .leading, spacing: 20) {
                 heroPanel
                 let secs = sections
-                if secs.isEmpty {
+                if secs.isEmpty, filter == .installed, search.trimmingCharacters(in: .whitespaces).isEmpty, !bannerClosed {
+                    GlyphBanner(title: "Your apps land here",
+                                lead: Text("Install any Glyph app with one click.").bold()
+                                    + Text(" Each time it opens, Glyph Native checks for new versions, and updates install from here too."),
+                                action: "See what to install", maxWidth: .infinity,
+                                perform: { filter = .missing },
+                                close: { bannerClosed = true }) { NativeScene() }
+                } else if secs.isEmpty {
                     Text(ShelfLogic.empty(filter: filter, search: search)).font(.system(size: 15)).foregroundStyle(Token.quiet)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                 }

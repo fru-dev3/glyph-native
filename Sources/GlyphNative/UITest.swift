@@ -1,3 +1,4 @@
+import GlyphCapture
 import SwiftUI
 import AppKit
 import NativeKit   // Family.apps: the shelf is counted against the registry, never a written-out number
@@ -27,6 +28,9 @@ enum UITest {
             NSApp.appearance = NSAppearance(named: CommandLine.arguments[a + 1] == "dark" ? .darkAqua : .aqua)
         }
         Task.detached { try? await Task.sleep(for: .seconds(400)); print("UI TIMED OUT"); fflush(stdout); exit(2) }
+        // The banner's controls live in GlyphCore and report their frames through its hook.
+        GlyphTestFrames.record = { name, f in frames[name] = f }
+        UserDefaults(suiteName: "uitest.native")?.removeObject(forKey: "banner.closed")
         Task {
             await wait(1.5)
             NSApp.activate(ignoringOtherApps: true)
@@ -129,6 +133,41 @@ enum UITest {
         await runRelease(s)
     }
 
+    /// The night banner on the empty Installed page, at the smallest window and a large one: it shows,
+    /// is the content column's width, overlaps no other control, its button opens Not installed,
+    /// and its X puts it away for good.
+    static func runBanner() async {
+        let look = NSApp.appearance?.name == .darkAqua ? "dark" : "light"
+        for (size, tag) in [(NSSize(width: 1040, height: 680), "small"), (NSSize(width: 1680, height: 1050), "large")] {
+            window?.setContentSize(size); await wait(0.6)
+            await click("filter.installed")
+            let shown = await until { frames["banner"] != nil && frames["banner.close"] != nil }
+            guard shown, let b = frames["banner"],
+                  let x = frames["banner.close"], let go = frames["banner.action"], let v = window?.contentView else {
+                check(false, "the empty Installed page shows the banner (\(tag))"); continue
+            }
+            check(true, "the empty Installed page shows the banner (\(tag))")
+            check(b.minX >= 0 && b.maxX <= v.bounds.width && b.minY >= 0, "the banner is inside the window (\(tag): \(b))")
+            // The column runs to 28 pt from the window's right edge; the card runs with it, not capped short.
+            check(abs(b.maxX - (v.bounds.width - 28)) < 2 && b.width > 600, "the banner is the content column's width (\(tag): \(Int(b.width)) wide, ends at \(Int(b.maxX)))")
+            for other in ["sort", "search", "filter.installed", "settings", "sidebar.toggle"] {
+                if let o = frames[other] { check(!o.intersects(b), "the banner clears \(other) (\(tag))") }
+            }
+            check(b.contains(x) && b.contains(go) && !x.intersects(go), "the X and the button sit inside the banner, apart (\(tag))")
+            await shot("b1-banner-\(tag)-\(look)")
+        }
+        window?.setContentSize(NSSize(width: 1180, height: 860)); await wait(0.6)
+        await click("filter.installed")
+        _ = await until { frames["banner.action"] != nil }
+        check(await click("banner.action", until: { state.title == "Not installed" }), "the banner's button opens Not installed")
+        await click("filter.installed")
+        _ = await until { frames["banner.close"] != nil }
+        check(await click("banner.close", until: { frames["banner"] == nil }), "the banner's X hides it")
+        await wait(0.4)
+        check(frames["banner"] == nil && state.title == "Installed", "it stays hidden, the plain line in its place")
+        await shot("b2-closed-\(look)")
+    }
+
     // MARK: the window: GLYPH_NATIVE_APPS and GLYPH_NATIVE_VAULT are temp folders
 
     static func type(_ text: String) -> Bool {
@@ -177,6 +216,7 @@ enum UITest {
             await click(id)
             check(await until { state.title == title && state.ids.count == n }, "\(title) shows \(n) cards (\(state.title): \(state.ids.count))")
         }
+        await runBanner()
         await click("filter.all")
 
         // Settings page, Check for updates, About.

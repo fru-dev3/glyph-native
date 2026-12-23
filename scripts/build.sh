@@ -9,8 +9,8 @@ set -euo pipefail
 # happen here"), so the guard only meant every run needed an unwritten variable. Gone.
 cd "$(dirname "$0")/.."
 
-VERSION=0.6.11
-BUILD=19
+VERSION=0.6.12
+BUILD=20
 
 [[ -d /Applications/Xcode.app ]] && export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer} # the on-device model's macros
 swift build -c release --product GlyphNative
@@ -55,7 +55,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <!-- Allow plain HTTP only to local network / Bonjour / private vault addresses; keep ATS enforced on public HTTPS. -->
+  <!-- The vault computer is the person's own machine on their own network or tailnet, reached over plain http. -->
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSBonjourServices</key><array><string>_glyph-vault._tcp</string><string>_glyph._tcp</string></array>
   <key>NSLocalNetworkUsageDescription</key><string>Glyph Native looks for your vault computer on this network.</string>

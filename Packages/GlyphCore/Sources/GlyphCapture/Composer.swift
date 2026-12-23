@@ -193,7 +193,9 @@ public struct GlyphComposer: View {
         }
         .padding(.top, GlyphComposer.air - 3).padding(.bottom, 6 + room)
         .frame(maxWidth: .infinity)
-        .background(page.opacity(0.96).ignoresSafeArea())
+        // Opaque, not 96%: at 96% the words scrolled under the bar read through faintly below it
+        // in every app (Glyph CRM worked around it on its own black pages first, 2026-12-05).
+        .background(page.ignoresSafeArea())
         .sheet(isPresented: $picking, onDismiss: {
             #if os(iOS)
             if focusAfterPick { field = true }

@@ -85,6 +85,19 @@ public struct GlyphTagPicker: View {
                 .font(.system(size: 11.5, weight: .semibold)).tracking(0.5).textCase(.uppercase)
                 .foregroundStyle(tint)
                 .accessibilityIdentifier("tag.count")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .trailing) {
+                    // On the count line, never after the chips: with seven picked it scrolled off the edge.
+                    if !on.isEmpty {
+                        Button { withAnimation(.snappy) { on.removeAll() } } label: {
+                            Text("Clear").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(tint)
+                                .padding(.leading, 12).frame(height: 32).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("tag.clear")
+                        .accessibilityLabel("Clear all \(on.count) selected")
+                    }
+                }
 
             // The picked ones on their own, above the list (Fru, 2026-11-27: "if I had 7 tags selected,
             // I kind of have to scroll to figure out which one was selected ... if I want to unselect
@@ -112,7 +125,7 @@ public struct GlyphTagPicker: View {
         }
     }
 
-    /// The picked ones, in the list's order, as green chips with an x, and Clear at the end.
+    /// The picked ones, in the list's order, as green chips with an x. Clear sits on the count line.
     private var picked: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -124,13 +137,6 @@ public struct GlyphTagPicker: View {
                     .accessibilityIdentifier("tag.on." + t.id)
                     .accessibilityLabel("Remove \(shown(t.name))")
                 }
-                Button { withAnimation(.snappy) { on.removeAll() } } label: {
-                    Text("Clear").font(.system(size: 14.5, weight: .semibold)).foregroundStyle(tint)
-                        .padding(.horizontal, 12).frame(height: 42).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("tag.clear")
-                .accessibilityLabel("Clear all \(on.count) selected")
             }
         }
         .scrollClipDisabled()
