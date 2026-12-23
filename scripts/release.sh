@@ -57,9 +57,9 @@ printf %s "$version" > dist/version.txt
 # Edit it, or create it the first time. No "gh release view": lookups with gh are refused to agents (2026-12-21).
 gh release edit $tag --repo $repo --title "Glyph Native $version" --notes "$notes" --latest=false >/dev/null \
   || gh release create $tag --repo $repo --title "Glyph Native $version" --notes "$notes" --latest=false
-# Images first, version.txt last, each tried twice: a failed image upload once left version.txt saying
-# 0.6.9 beside no 0.6.9 image, so every Install link pointed at a missing file (2026-11-27).
-up() { gh release upload $tag "$@" --repo $repo --clobber || { sleep 5; gh release upload $tag "$@" --repo $repo --clobber; }; }
-up "$dmg" dist/Glyph-Native.dmg || { echo "image upload failed; version.txt left as it was"; exit 1; }
-up dist/version.txt
+# Images first, version.txt last, so version.txt never names an image that is not there. Each goes up whole
+# before it replaces the old one (swap-asset.sh): a failed upload leaves the last release downloadable.
+for f in "$dmg" dist/Glyph-Native.dmg dist/version.txt; do
+  ./scripts/swap-asset.sh $repo $tag "$f" || { echo "stopped at ${f:t}; nothing after it was changed"; exit 1; }
+done
 echo "released: https://github.com/$repo/releases/tag/$tag"
