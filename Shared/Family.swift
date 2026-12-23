@@ -30,28 +30,24 @@ public struct FamilyApp: Identifiable, Hashable, Sendable {
 }
 
 public enum Family {
-    /// Retired 2026-12-23 to focus on the core: not listed, installed or suggested anywhere here. The hub
+    /// Retired 2026-12-23 to focus on the core ("studio" is Glyph Bot, "travel" Glyph X): not listed, installed or suggested anywhere here. The hub
     /// still names some of them, so lists built from what it sends leave these out. The chat's agents for
     /// Well, CRM and Omega stay: they write to the vault, which needs no app.
-    public static let retired: Set<String> = ["well", "wealth", "life", "crm", "omega", "connect"]
+    public static let retired: Set<String> = ["well", "wealth", "life", "crm", "omega", "connect", "studio", "travel"]
 
     public static let apps: [FamilyApp] = [
         FamilyApp(id: "jot", name: "Glyph Jot", job: "Capture your ideas locally", scheme: "jot",
                   iosBundle: "dev.fru.jot", macBundle: "dev.fru.jot.mac", onTestFlight: true),
         FamilyApp(id: "time", name: "Glyph Time", job: "Time tracking that tracks itself", scheme: "glyph-time",
                   iosBundle: "dev.fru.time.ios", macBundle: "dev.fru.time", onTestFlight: false),
-        FamilyApp(id: "studio", name: "Glyph Bot", job: "Where your agents get to work", scheme: "glyph-studio",
-                  iosBundle: "dev.fru.studio.ios", macBundle: "dev.fru.studio", onTestFlight: false),
         // Mac only, and its own repo (a Tauri app): no iPhone app, and
         // Install All never builds it. It is listed so its version and its routes are visible here.
         FamilyApp(id: "arena", name: "Glyph Arena", job: "Stop guessing which model", scheme: "glyph-arena",
                   iosBundle: nil, macBundle: "dev.fru.glyph.arena", onTestFlight: false),
         // Not an app: the context sources, on the web. It belongs on this page because it is one
-        // of the family's four layers, and leaving it off was the page saying it does not exist.
+        // of the family's three layers, and leaving it off was the page saying it does not exist.
         FamilyApp(id: "ibis", name: "Glyph Ibis", job: "Global context for your agents", scheme: "",
                   iosBundle: nil, macBundle: nil, onTestFlight: false, site: "https://glyph.fru.dev/ibis"),
-        FamilyApp(id: "travel", name: "Glyph X", job: "Travel and exploration", scheme: "glyph-travel",
-                  iosBundle: "dev.fru.travel.ios", macBundle: "dev.fru.travel", onTestFlight: false),
     ]
 }
 

@@ -201,7 +201,7 @@ enum UITest {
             setSort?(sort); await wait(0.4)
             check(state.ids.count == apps.count, "sort \(sort.rawValue) keeps all \(apps.count) cards")
             switch sort {
-            case .group: check(state.ids == ["Layers", "Tools", "Your life"].flatMap { g in apps.filter { $0.group == g }.map(\.id) }, "sort Group lists Layers, Tools, Your life")
+            case .group: check(state.ids == ["Layers", "Tools"].flatMap { g in apps.filter { $0.group == g }.map(\.id) }, "sort Group lists Layers, then Tools")
             case .name: let n = state.ids.map(name); check(n == n.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }, "sort Name is alphabetical")
             case .status: let first = state.ids.prefix(apps.filter(\.hasDownload).count); check(first.allSatisfy { id in apps.first { $0.id == id }?.hasDownload == true }, "sort Status puts what can be installed first")
             }
@@ -212,7 +212,7 @@ enum UITest {
         let down = apps.filter(\.hasDownload).count, coming = apps.filter { !$0.hasDownload && $0.site == nil }.count
         for (id, title, n) in [("filter.all", "All apps", apps.count), ("filter.installed", "Installed", 0), ("filter.updates", "Updates", 0),
                                ("filter.missing", "Not installed", down), ("filter.coming", "Coming", coming),
-                               ("group.layers", "Layers", groupCount("Layers")), ("group.tools", "Tools", groupCount("Tools")), ("group.life", "Your life", groupCount("Your life"))] {
+                               ("group.layers", "Layers", groupCount("Layers")), ("group.tools", "Tools", groupCount("Tools"))] {
             await click(id)
             check(await until { state.title == title && state.ids.count == n }, "\(title) shows \(n) cards (\(state.title): \(state.ids.count))")
         }

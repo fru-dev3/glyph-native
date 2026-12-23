@@ -523,8 +523,8 @@ struct SetupView: View {
         case .welcome:
             ZStack {
                 folder
-                ForEach(Array(["studio", "jot", "ibis", "rig", "arena", "time", "cast"].enumerated()), id: \.offset) { i, id in
-                    let a = Double(i) / 7 * 2 * .pi - .pi / 2 + (t ? 0.25 : 0)
+                ForEach(Array(["jot", "ibis", "rig", "arena", "time", "cast"].enumerated()), id: \.offset) { i, id in
+                    let a = Double(i) / 6 * 2 * .pi - .pi / 2 + (t ? 0.25 : 0)
                     icon(id, 62).offset(x: cos(a) * 250, y: sin(a) * 250)
                 }
             }

@@ -19,16 +19,13 @@ More at [glyph.fru.dev](https://glyph.fru.dev).
 
 | App | What it does | Page |
 |---|---|---|
-| Glyph Bot | One harness that builds, runs and watches your AI agents, with your vault behind them. Open source. | [glyph.fru.dev/bot](https://glyph.fru.dev/bot) |
 | Glyph Jot | Hold Fn to dictate into any app; record and transcribe meetings, on the Mac. | [glyph.fru.dev/jot](https://glyph.fru.dev/jot) |
 | Glyph Rig | Names, connects and runs Claude Code, Codex and Gemini sessions across your Macs. Open source. | [glyph.fru.dev/rig](https://glyph.fru.dev/rig) |
 | Glyph Time | A count-up on the screen's edge that shows where your hours go. | [glyph.fru.dev/time](https://glyph.fru.dev/time) |
 | Glyph Arena | Runs the same job across AI models and recipes and scores the results. | [glyph.fru.dev/arena](https://glyph.fru.dev/arena) |
 | Glyph Cast | Screen videos, cleaned up. | [glyph.fru.dev/cast](https://glyph.fru.dev/cast) |
 
-Every app is free. Glyph Native (this repository, MIT), Glyph Bot
-([glyph-studio](https://github.com/fru-dev3/glyph-studio)), its engine
-([glyph-engine](https://github.com/fru-dev3/glyph-engine)) and Glyph Rig
+Every app is free. Glyph Native (this repository, MIT) and Glyph Rig
 ([glyph](https://github.com/fru-dev3/glyph)) are open source. The other apps are free and their code is private for now.
 
 Each card in Glyph Native says whether the app is on this Mac and which version, with one button:

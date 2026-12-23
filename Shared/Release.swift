@@ -11,7 +11,7 @@ public struct ReleasedApp: Identifiable, Hashable, Sendable {
     public let job: String
     public let repo: String?       // GitHub "owner/name"; nil when there is no public download
     public let asset: String?      // the disk image's file name on the release
-    /// The release that holds the image when it is not the repo's newest: every app but Glyph Bot has a
+    /// The release that holds the image when it is not the repo's newest: every app has a
     /// rolling release named for it on glyph-studio, beside a version.txt (2026-11-27: the apps' own repos
     /// went private, and a private repo's downloads are gone for everyone else).
     public let tag: String?
@@ -22,7 +22,7 @@ public struct ReleasedApp: Identifiable, Hashable, Sendable {
     public let site: String?       // a web entry (no app to install): its address
     /// The app's page on the website; apps without a page of their own point at the home page.
     public var page: String {
-        let own: Set = ["studio", "jot", "ibis", "rig", "arena", "cast", "time"]
+        let own: Set = ["jot", "ibis", "rig", "arena", "cast", "time"]
         return "https://glyph.fru.dev" + (own.contains(id) ? "/" + id : "")
     }
     public var hasDownload: Bool { repo != nil && asset != nil }
@@ -44,8 +44,6 @@ public struct ReleasedApp: Identifiable, Hashable, Sendable {
 
 public enum Release {
     public static let apps: [ReleasedApp] = [
-        ReleasedApp(id: "studio", name: "Glyph Bot", job: "One harness for all your agents",
-                    repo: "fru-dev3/glyph-studio", asset: "Glyph-Bot.dmg", macBundle: "dev.fru.studio", retiredBundle: "sh.prevail.desktop", group: "Layers"),
         ReleasedApp(id: "jot", name: "Glyph Jot", job: "Personal context",
                     repo: "fru-dev3/glyph-studio", asset: "Glyph-Jot.dmg", tag: "jot", macBundle: "dev.fru.jot.mac", group: "Layers"),
         ReleasedApp(id: "ibis", name: "Glyph Ibis", job: "What the world knows", group: "Layers", site: "https://glyph.fru.dev/ibis"),
@@ -56,13 +54,12 @@ public enum Release {
                     repo: "fru-dev3/glyph-studio", asset: "Glyph-Cast.dmg", tag: "cast", macBundle: "dev.fru.capture", group: "Tools"),
         ReleasedApp(id: "time", name: "Glyph Time", job: "Where your hours go",
                     repo: "fru-dev3/glyph-studio", asset: "Glyph-Time.dmg", tag: "time", macBundle: "dev.fru.time", group: "Tools"),
-        ReleasedApp(id: "travel", name: "Glyph X", job: "Trips, bookings and documents", macBundle: "dev.fru.travel", group: "Your life"),
     ]
 
     /// The faint motif drawn behind each card, by app id: what the app is about.
     public static let motifs: [String: String] = [
-        "studio": "sparkles", "jot": "waveform", "ibis": "globe", "rig": "terminal", "arena": "trophy",
-        "cast": "play.rectangle", "time": "clock", "travel": "map",
+        "jot": "waveform", "ibis": "globe", "rig": "terminal", "arena": "trophy",
+        "cast": "play.rectangle", "time": "clock",
     ]
 
     /// "0.1.7" from the URL GitHub redirects /releases/latest to (".../releases/tag/v0.1.7").

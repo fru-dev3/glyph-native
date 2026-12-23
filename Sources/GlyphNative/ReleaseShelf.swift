@@ -103,7 +103,6 @@ struct ReleaseShelfView: View {
                     .foregroundStyle(Token.accentLight).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).padding(.bottom, 6)
                 filterRow("Layers", "square.3.layers.3d", items.filter { $0.group == "Layers" }.count, .group("Layers"), "group.layers")
                 filterRow("Tools", "wrench.fill", items.filter { $0.group == "Tools" }.count, .group("Tools"), "group.tools")
-                filterRow("Your life", "person.crop.circle", items.filter { $0.group == "Your life" }.count, .group("Your life"), "group.life")
             }
             VStack(spacing: 2) { vaultRow }
             Spacer(minLength: 0)
@@ -147,7 +146,6 @@ struct ReleaseShelfView: View {
             VStack(spacing: 2) {
                 railFilter("Layers", "square.3.layers.3d", .group("Layers"), "group.layers")
                 railFilter("Tools", "wrench.fill", .group("Tools"), "group.tools")
-                railFilter("Your life", "person.crop.circle", .group("Your life"), "group.life")
             }
             Rectangle().fill(Token.hairline).frame(width: 24, height: 1)
             railIcon("folder", showVault && sub == nil, "Vault", "nav.vault") { showVault = true; sub = nil }
@@ -333,7 +331,7 @@ struct ReleaseShelfView: View {
     private func meta(_ s: ShelfSection) -> String {
         let n = "\(s.items.count) app\(s.items.count == 1 ? "" : "s")"
         // The group's full blurb only while the whole group is listed.
-        let blurb = s.title == "Layers" && s.items.count == 4 ? " · the four layers" : ""
+        let blurb = s.title == "Layers" && s.items.count == 3 ? " · the three layers" : ""
         return n + blurb
     }
 
@@ -418,7 +416,7 @@ private struct HeroArt: View {
     private let green = Color(NSColor.hex(0x7FD49A))
     // id, left, top, size, rotation (degrees)
     private let icons: [(String, CGFloat, CGFloat, CGFloat, Double)] = [
-        ("studio", 188, 24, 46, -8), ("jot", 214, 138, 44, 6), ("arena", 418, 12, 44, 9), ("cast", 444, 96, 46, -5), ("time", 374, 150, 40, -10),
+        ("ibis", 188, 24, 46, -8), ("jot", 214, 138, 44, 6), ("arena", 418, 12, 44, 9), ("cast", 444, 96, 46, -5), ("time", 374, 150, 40, -10),
     ]
     var body: some View {
         ZStack(alignment: .topLeading) {
